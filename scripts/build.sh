@@ -29,5 +29,17 @@ while read -r site path; do
   fi
 done < "$ROOT/scripts/permanent-urls.txt"
 
+# Every HTML page shares one footer (only aria-current differs), so a copy can't drift.
+ref=""
+for f in $(find "$OUT" -name '*.html' | sort); do
+  foot="$(sed -n '/<footer class="site-footer">/,/<\/footer>/p' "$f" | sed 's/ aria-current="page"//')"
+  if [ -z "$foot" ]; then
+    [ "$SITE" = "tya" ] && { echo "FOOTER MISSING: ${f#$OUT}" >&2; fail=1; }
+    continue
+  fi
+  if [ -z "$ref" ]; then ref="$foot"; reff="${f#$OUT}"
+  elif [ "$foot" != "$ref" ]; then echo "FOOTER DIFFERS FROM $reff: ${f#$OUT}" >&2; fail=1; fi
+done
+
 [ "$fail" -eq 0 ] || { echo "Build refused — restore the missing permanent URL(s)." >&2; exit 1; }
 echo "Built $SITE → dist/$SITE (permanent URLs OK)"
